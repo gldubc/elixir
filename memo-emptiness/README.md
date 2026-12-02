@@ -1,0 +1,40 @@
+# Memoized emptiness (Algorithm 2) on top of #16246
+
+Working notes for adding Algorithm 2 of "Implementing Set-Theoretic Types"
+(Laurent et al.) to the emptiness checks of `Module.Types.Descr`, on top of
+[elixir-lang/elixir#16246](https://github.com/elixir-lang/elixir/pull/16246)
+(branch `recursive-syntactic-equations`, head `65879dd`).
+
+This folder is not meant to go upstream: it holds the plan, the benchmark
+and the measurements, and is dropped before opening the upstream PR.
+
+## Stages
+
+0. Baseline and a benchmark that shows the problem — done, see `stage0/`.
+1. Call-site map and design decisions — done, see `stage1/`.
+2. Core of Algorithm 2 at the five key sites.
+3. Lifecycle and edge cases: entry points, restarts, non-local exits.
+4. Correctness tests, plus an adversarial review of the change.
+5. Performance: rerun `stage0/bench.exs` and the full compile; compare memo variants.
+6. Clean up and propose upstream.
+
+## Decisions
+
+- The memo is threaded through the emptiness functions and returned with
+  their results. No process dictionary.
+- Scope: one top-level check (`empty?/1`, `subtype?/2`, `disjoint?/2`, and
+  the internal call sites that start from a fresh `seen`).
+- The memo is `{trues, falses}` and replaces the emptiness `seen`
+  (see `stage1/plan.md`).
+- `phi/5` and `phi_arguments/7` keep their local cache and return
+  `{boolean, phi_cache, memo}`.
+- Non-local exits (`throw(:empty)` in the map intersection helpers): go back
+  to the memo at the `try` for now (option b).
+
+## Running
+
+From the repository root, after `make compile`:
+
+    bin/elixir memo-emptiness/stage0/bench.exs [timeout_ms]
+
+See `stage0/count_checks.exs` for counting repeated checks.
