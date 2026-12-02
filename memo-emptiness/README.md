@@ -13,7 +13,7 @@ and the measurements, and is dropped before opening the upstream PR.
 0. Baseline and a benchmark that shows the problem — done, see `stage0/`.
 1. Call-site map and design decisions — done, see `stage1/`.
 2. Core of Algorithm 2 at the five key sites — done, see `stage2/`.
-3. Lifecycle and edge cases: entry points, restarts, non-local exits.
+3. Lifecycle and edge cases: entry points, restarts, non-local exits — done, see `stage3/`.
 4. Correctness tests, plus an adversarial review of the change.
 5. Performance: rerun `stage0/bench.exs` and the full compile; compare memo variants.
 6. Clean up and propose upstream.
@@ -23,7 +23,10 @@ and the measurements, and is dropped before opening the upstream PR.
 - The memo is threaded through the emptiness functions and returned with
   their results. No process dictionary.
 - Scope: one top-level check (`empty?/1`, `subtype?/2`, `disjoint?/2`, and
-  the internal call sites that start from a fresh `seen`).
+  the internal call sites that start from `@empty_memo`).
+- The three restarts inside `phi_starter/4` (fast-path choice and function
+  application) keep starting from a fresh memo, as they did from a fresh
+  `seen`. Passing the memo to them is left for after Stage 5.
 - The memo is `{trues, falses}` and replaces the emptiness `seen`
   (see `stage1/plan.md`).
 - `phi/5` and `phi_arguments/7` keep their local cache and return

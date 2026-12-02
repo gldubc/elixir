@@ -2537,6 +2537,10 @@ defmodule Module.Types.Descr do
     # we can simplify the phi function check to a direct subtyping test.
     # This avoids the expensive recursive phi computation by checking only that applying the
     # input to the positive intersection yields a subtype of the return
+    #
+    # Choosing the fast path and applying the functions (apply_disjoint/2,
+    # fun_apply_static/2, all_disjoint_arguments?/1) check emptiness from a
+    # fresh memo, without the assumptions of the current check.
     case disjoint_non_empty_domains?(arguments, positives, memo) do
       {:disjoint_non_empty, memo} ->
         apply_disjoint(arguments, positives) |> subtype_seen?(return, memo)
