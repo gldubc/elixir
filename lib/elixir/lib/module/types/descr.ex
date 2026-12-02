@@ -807,18 +807,22 @@ defmodule Module.Types.Descr do
   # recursive nodes and `[kind | bdd]` (see `empty_bdd_seen_key/2`).
   #
   #   * `trues` holds the keys being checked (the coinductive assumptions)
-  #     and the keys found empty. A key found empty may rely on an
-  #     assumption still in progress, so it is only final once the
-  #     outermost check returns.
+  #     and the keys found empty.
   #
-  #   * `falses` holds the keys found non-empty. Emptiness only grows with
-  #     the assumptions, so a key found non-empty under some assumptions is
-  #     non-empty without them: these results are always final.
+  #   * `falses` holds the keys found non-empty.
+  #
+  # Both kinds of results may rely on an assumption still in progress, so
+  # they are only final once the outermost check returns. Non-empty results
+  # can rely on assumptions too, because some checks use emptiness
+  # negatively: for example, a negative map or tuple whose fields look
+  # disjoint from the positive ones is skipped (see `map_line_disjoint/6`
+  # and `tuple_elements_meets/4`), which can only make a line non-empty.
   #
   # When the check of a key K finds it non-empty, the assumption that K is
-  # empty was wrong, and so may be every key found empty since K was
-  # assumed. Going back to the `trues` map from when K was assumed drops all
-  # of them at once, while the keys found non-empty are kept.
+  # empty was wrong, and so may be every result found since K was assumed.
+  # Going back to the memo from when K was assumed drops all of them at
+  # once, and K is then recorded as non-empty. Every result left in the memo
+  # was therefore found under assumptions that still stand.
   #
   # The memo lives for one top-level check: `empty?/1`, `subtype?/2`,
   # `disjoint?/2`, and the internal callers that start from `@empty_memo`.
@@ -847,7 +851,7 @@ defmodule Module.Types.Descr do
       true ->
         case check.({Map.put(trues, key, true), falses}) do
           {true, memo} -> {true, memo}
-          {false, {_trues, falses}} -> {false, {trues, Map.put(falses, key, true)}}
+          {false, _memo} -> {false, {trues, Map.put(falses, key, true)}}
         end
     end
   end
