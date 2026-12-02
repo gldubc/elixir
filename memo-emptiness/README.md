@@ -12,7 +12,7 @@ and the measurements, and is dropped before opening the upstream PR.
 
 0. Baseline and a benchmark that shows the problem — done, see `stage0/`.
 1. Call-site map and design decisions — done, see `stage1/`.
-2. Core of Algorithm 2 at the five key sites.
+2. Core of Algorithm 2 at the five key sites — done, see `stage2/`.
 3. Lifecycle and edge cases: entry points, restarts, non-local exits.
 4. Correctness tests, plus an adversarial review of the change.
 5. Performance: rerun `stage0/bench.exs` and the full compile; compare memo variants.
@@ -29,7 +29,9 @@ and the measurements, and is dropped before opening the upstream PR.
 - `phi/5` and `phi_arguments/7` keep their local cache and return
   `{boolean, phi_cache, memo}`.
 - Non-local exits (`throw(:empty)` in the map intersection helpers): go back
-  to the memo at the `try` for now (option b).
+  to the memo at the `try` for now (option b). The map literal intersection
+  helpers only read the memo, since their checks run in `fields_merge/3`
+  callbacks.
 
 ## Running
 
