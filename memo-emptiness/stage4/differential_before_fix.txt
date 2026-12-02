@@ -1,0 +1,9 @@
+SUMMARY seed=2 iterations=300 %{agree: 4799, disagree: 1}
+SUMMARY seed=3 iterations=300 %{agree: 4800}
+SUMMARY seed=4 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=5 iterations=300 %{agree: 4800}
+SUMMARY seed=6 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=7 iterations=300 %{agree: 4800}
+DISAGREE (seed 2, iteration 79): :subtype?
+  new: false  old: true
+  args: {{40282685, :x3, %{:x1 => {:closed_map, [z: {{:fun, [and: [%{bitmap: 8}, %{atom: {:negation, %{}}}]], {:list, %{atom: {:negation, %{}}}}}, false}]}, :x2 => {:fun, [non_empty_list: {:closed_map, [x: {%{bitmap: 16}, false}]}], {:var, {:aux, :x2, [1]}}}, :x3 => {:closed_map, [x: {{:var, {:aux, :x3, [0]}}, false}]}, {:aux, :x2, [1]} => {:list, {:var, {:aux, :x2, [1, 0]}}}, {:aux, :x2, [1, 0]} => {:or, [%{atom: {:union, %{nil: []}}}, {:list, {:var, :x1}}]}, {:aux, :x3, [0]} => {:diff, {:tuple, [%{atom: {:union, %{b: []}}}, :term]}, {:or, [%{atom: {:union, %{b: []}}}, {:tuple, [%{atom: {:union, %{b: []}}}, {:var, :x3}]}]}}}}, {131687885, :x3, %{:unused => :term, :x1 => {:closed_map, [z: {{:fun, [and: [%{bitmap: 8}, %{atom: {:negation, %{}}}]], {:list, %{atom: {:negation, %{}}}}}, false}]}, :x2 => {:fun, [non_empty_list: {:closed_map, [x: {%{bitmap: 16}, false}]}], {:var, {:aux, :x2, [1]}}}, :x3 => {:closed_map, [x: {{:var, {:aux, :x3, [0]}}, false}]}, {:aux, :x2, [1]} => {:list, {:var, {:aux, :x2, [1, 0]}}}, {:aux, :x2, [1, 0]} => {:or, [%{atom: {:union, %{nil: []}}}, {:list, {:var, :x1}}]}, {:aux, :x3, [0]} => {:diff, {:tuple, [%{atom: {:union, %{b: []}}}, :term]}, {:or, [%{atom: {:union, %{b: []}}}, {:tuple, [%{atom: {:union, %{b: []}}}, {:var, :x3}]}]}}}}}

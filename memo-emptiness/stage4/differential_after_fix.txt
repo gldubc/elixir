@@ -1,0 +1,10 @@
+SUMMARY seed=10 iterations=300 %{agree: 4800}
+SUMMARY seed=11 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=2 iterations=300 %{agree: 4800}
+SUMMARY seed=3 iterations=300 %{agree: 4800}
+SUMMARY seed=4 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=5 iterations=300 %{agree: 4800}
+SUMMARY seed=6 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=7 iterations=300 %{agree: 4800}
+SUMMARY seed=8 iterations=300 %{agree: 4798, both_timeout: 2}
+SUMMARY seed=9 iterations=300 %{agree: 4800}
