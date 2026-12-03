@@ -15,7 +15,7 @@ and the measurements, and is dropped before opening the upstream PR.
 2. Core of Algorithm 2 at the five key sites — done, see `stage2/`.
 3. Lifecycle and edge cases: entry points, restarts, non-local exits — done, see `stage3/`.
 4. Correctness tests, plus an adversarial review of the change — done, see `stage4/`.
-5. Performance: rerun `stage0/bench.exs` and the full compile; compare memo variants.
+5. Performance: rerun `stage0/bench.exs` and the full compile; compare memo variants — in progress, see `stage5/`.
 6. Clean up and propose upstream.
 
 ## Decisions
@@ -27,10 +27,11 @@ and the measurements, and is dropped before opening the upstream PR.
 - The three restarts inside `phi_starter/4` (fast-path choice and function
   application) keep starting from a fresh memo, as they did from a fresh
   `seen`. Passing the memo to them is left for after Stage 5.
-- The memo is `{trues, falses}` and replaces the emptiness `seen`
-  (see `stage1/plan.md`). Since Stage 4, a failure rolls back both maps,
-  not only `trues`: non-empty results can rely on assumptions too, because
-  some checks use emptiness negatively (see `stage4/notes.md`).
+- The memo replaces the emptiness `seen`. It started as `{trues, falses}`
+  (see `stage1/plan.md`). Since Stage 4, a failure rolls back the whole
+  memo, as non-empty results can rely on assumptions too (some checks use
+  emptiness negatively, see `stage4/notes.md`), so since Stage 5 it is a
+  single map from keys to booleans, as in etylizer.
 - `phi/5` and `phi_arguments/7` keep their local cache and return
   `{boolean, phi_cache, memo}`.
 - Non-local exits (`throw(:empty)` in the map intersection helpers): go back
