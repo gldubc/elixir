@@ -802,14 +802,11 @@ defmodule Module.Types.Descr do
   # reached again and again from different paths, so we memoize the results
   # following Algorithm 2 of "Implementing Set-Theoretic Types" (Laurent et al.).
   #
-  # The memo is a pair `{trues, falses}` of maps, threaded through the
-  # emptiness functions and returned with their results. Its keys are
-  # recursive nodes and `[kind | bdd]` (see `empty_bdd_seen_key/2`).
-  #
-  #   * `trues` holds the keys being checked (the coinductive assumptions)
-  #     and the keys found empty.
-  #
-  #   * `falses` holds the keys found non-empty.
+  # The memo is a map from keys to booleans, threaded through the emptiness
+  # functions and returned with their results. Its keys are recursive nodes
+  # and `[kind | bdd]` (see `empty_bdd_seen_key/2`). A key maps to `true`
+  # while it is being checked (the coinductive assumption) and once it is
+  # found empty, and to `false` once it is found non-empty.
   #
   # Both kinds of results may rely on an assumption still in progress, so
   # they are only final once the outermost check returns. Non-empty results
@@ -822,11 +819,12 @@ defmodule Module.Types.Descr do
   # empty was wrong, and so may be every result found since K was assumed.
   # Going back to the memo from when K was assumed drops all of them at
   # once, and K is then recorded as non-empty. Every result left in the memo
-  # was therefore found under assumptions that still stand.
+  # was therefore found under assumptions that still stand. This is also
+  # the caching variant of Frisch's PhD thesis, as implemented in etylizer.
   #
   # The memo lives for one top-level check: `empty?/1`, `subtype?/2`,
   # `disjoint?/2`, and the internal callers that start from `@empty_memo`.
-  @empty_memo {%{}, %{}}
+  @empty_memo %{}
 
   @doc """
   Check if a type is empty.
@@ -840,18 +838,15 @@ defmodule Module.Types.Descr do
   def empty?(%{} = descr), do: memo_drop(empty_seen?(descr, @empty_memo))
   def empty?({_, _, _} = node), do: memo_drop(empty_seen?(node, @empty_memo))
 
-  defp memo_check(key, {trues, falses} = memo, check) do
-    cond do
-      :erlang.is_map_key(key, falses) ->
-        {false, memo}
+  defp memo_check(key, memo, check) do
+    case memo do
+      %{^key => result} ->
+        {result, memo}
 
-      :erlang.is_map_key(key, trues) ->
-        {true, memo}
-
-      true ->
-        case check.({Map.put(trues, key, true), falses}) do
-          {true, memo} -> {true, memo}
-          {false, _memo} -> {false, {trues, Map.put(falses, key, true)}}
+      %{} ->
+        case check.(Map.put(memo, key, true)) do
+          {true, inner} -> {true, inner}
+          {false, _inner} -> {false, Map.put(memo, key, false)}
         end
     end
   end
