@@ -140,6 +140,10 @@ defmodule Module.Types.Descr do
 
   defp empty_bdd_seen_key(kind_or_arity, bdd), do: [kind_or_arity | bdd]
 
+  # Nodes start with their integer key, while syntax starts with an atom tag.
+  defguardp is_rec_node(term)
+            when is_tuple(term) and tuple_size(term) == 3 and is_integer(elem(term, 0))
+
   @doc """
   Builds the recursive type node for `name` from mutually recursive equations.
 
@@ -164,12 +168,90 @@ defmodule Module.Types.Descr do
       recursive(:x, %{x: {:or, {:list, {:or, {:var, :x}, integer()}}, atom([nil])}})
 
   """
-  def recursive(name, equations) when is_map_key(equations, name),
-    do: {:erlang.phash2(equations), {:var, name}, equations}
+  def recursive(name, equations) when is_map_key(equations, name) do
+    if Enum.any?(equations, fn {_, term} -> rec_gradual?(term) end) do
+      # Dynamic types are lifted out of the equations, as for lists, so nodes
+      # are always static. X is X- or dynamic(X+), where X- and X+ are the
+      # least and greatest materializations of X. Negative positions swap them.
+      env =
+        Enum.reduce(equations, %{}, fn {name, term}, env ->
+          env
+          |> Map.put({:lower, name}, rec_bound(term, :lower))
+          |> Map.put({:upper, name}, rec_bound(term, :upper))
+        end)
 
-  # Nodes start with their integer key, while syntax starts with an atom tag.
-  defguardp is_rec_node(term)
-            when is_tuple(term) and tuple_size(term) == 3 and is_integer(elem(term, 0))
+      key = :erlang.phash2(env)
+      lower = {key, {:var, {:lower, name}}, env}
+      upper = {key, {:var, {:upper, name}}, env}
+      # The lower bound is a subtype of the upper one, so no union is needed.
+      if empty?(lower),
+        do: dynamic(upper),
+        else: Map.put(unfold(lower), :dynamic, unfold(upper))
+    else
+      {:erlang.phash2(equations), {:var, name}, equations}
+    end
+  end
+
+  defp rec_gradual?(term) when is_descr(term) or is_rec_node(term), do: gradual?(term)
+  defp rec_gradual?({:var, _}), do: false
+  defp rec_gradual?({:not, term}), do: rec_gradual?(term)
+  defp rec_gradual?({tag, terms}) when tag in [:tuple, :open_tuple], do: rec_any?(terms)
+  defp rec_gradual?({tag, pairs}) when tag in [:closed_map, :open_map], do: rec_any?(pairs)
+  defp rec_gradual?({_tag, term}), do: rec_gradual?(term)
+  defp rec_gradual?({:fun, args, return}), do: rec_any?(args) or rec_gradual?(return)
+  defp rec_gradual?({_tag, left, right}), do: rec_gradual?(left) or rec_gradual?(right)
+
+  defp rec_any?(terms) do
+    Enum.any?(terms, fn
+      {name, {value, optional?}} when is_atom(name) and is_boolean(optional?) ->
+        rec_gradual?(value)
+
+      {domain, value} when is_list(domain) ->
+        rec_gradual?(value)
+
+      term ->
+        rec_gradual?(term)
+    end)
+  end
+
+  defp rec_bound(term, bound) when is_descr(term) or is_rec_node(term) do
+    cond do
+      not gradual?(term) -> term
+      bound == :lower -> lower_bound(term)
+      true -> upper_bound(term)
+    end
+  end
+
+  defp rec_bound({:var, name}, bound), do: {:var, {bound, name}}
+  defp rec_bound({:not, term}, bound), do: {:not, rec_bound(term, rec_flip(bound))}
+
+  defp rec_bound({:diff, left, right}, bound),
+    do: {:diff, rec_bound(left, bound), rec_bound(right, rec_flip(bound))}
+
+  defp rec_bound({:fun, args, return}, bound),
+    do: {:fun, Enum.map(args, &rec_bound(&1, rec_flip(bound))), rec_bound(return, bound)}
+
+  defp rec_bound({tag, terms}, bound) when tag in [:tuple, :open_tuple],
+    do: {tag, Enum.map(terms, &rec_bound(&1, bound))}
+
+  defp rec_bound({tag, pairs}, bound) when tag in [:closed_map, :open_map] do
+    {tag,
+     Enum.map(pairs, fn
+       {name, {value, optional?}} when is_atom(name) and is_boolean(optional?) ->
+         {name, {rec_bound(value, bound), optional?}}
+
+       {domain, value} when is_list(domain) ->
+         {domain, rec_bound(value, bound)}
+     end)}
+  end
+
+  defp rec_bound({tag, term}, bound), do: {tag, rec_bound(term, bound)}
+
+  defp rec_bound({tag, left, right}, bound),
+    do: {tag, rec_bound(left, bound), rec_bound(right, bound)}
+
+  defp rec_flip(:lower), do: :upper
+  defp rec_flip(:upper), do: :lower
 
   defp rec_eval(term, _key, _env) when is_descr(term) or is_rec_node(term), do: term
 
@@ -199,20 +281,29 @@ defmodule Module.Types.Descr do
   defp rec_eval({:list_cons, head, tail}, key, env),
     do: list_cons(rec_node(head, key, env), rec_node(tail, key, env))
 
-  defp rec_eval({:tuple, types}, key, env),
-    do: tuple(:lists.map(&rec_node(&1, key, env), types))
+  # Lower bounds of dynamic() are none(), which empties tuples and maps.
+  defp rec_eval({tag, types}, key, env) when tag in [:tuple, :open_tuple] do
+    types = :lists.map(&rec_node(&1, key, env), types)
 
-  defp rec_eval({:open_tuple, types}, key, env),
-    do: open_tuple(:lists.map(&rec_node(&1, key, env), types))
+    cond do
+      @none in types -> @none
+      tag == :tuple -> tuple(types)
+      true -> open_tuple(types)
+    end
+  end
 
   defp rec_eval({:fun, args, return}, key, env),
     do: fun(:lists.map(&rec_node(&1, key, env), args), rec_node(return, key, env))
 
-  defp rec_eval({:closed_map, pairs}, key, env),
-    do: closed_map(rec_pairs(pairs, key, env))
+  defp rec_eval({tag, pairs}, key, env) when tag in [:closed_map, :open_map] do
+    pairs = rec_pairs(pairs, key, env)
 
-  defp rec_eval({:open_map, pairs}, key, env),
-    do: open_map(rec_pairs(pairs, key, env))
+    cond do
+      Enum.any?(pairs, &match?({_, {value, false}} when value == @none, &1)) -> @none
+      tag == :closed_map -> closed_map(pairs)
+      true -> open_map(pairs)
+    end
+  end
 
   defp rec_pairs(pairs, key, env) do
     :lists.map(
@@ -7943,9 +8034,12 @@ defmodule Module.Types.Descr do
                 head = opt_intersection(head1, head2, seen)
                 base = opt_intersection(base1, base2, seen)
 
-                if empty?(head) or empty?(base),
-                  do: :bdd_bot,
-                  else: list_descr_bdd(head, base)
+                cond do
+                  empty?(head) or empty?(base) -> :bdd_bot
+                  # A gradual element type cannot be stored in a static list.
+                  gradual?(head) or gradual?(base) -> list_intersection(bdd1, bdd2)
+                  true -> list_descr_bdd(head, base)
+                end
             end
 
           true ->

@@ -364,7 +364,9 @@ defmodule Module.Types.DescrTest do
       for {left, right} <- [
             {nested.(atom()), nested.(integer())},
             {nested.(atom()), nested.(fun())},
-            {chardata, nested.(atom())}
+            {chardata, nested.(atom())},
+            # Elements of recursive lists may be gradual
+            {nested.(opt_union(dynamic(), empty_list())), list(integer())}
           ] do
         assert equal?(opt_intersection(left, right), bare_intersection(left, right))
       end
